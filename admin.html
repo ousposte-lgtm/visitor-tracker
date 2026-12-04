@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Visitor Dashboard</title><link rel="stylesheet" href="/admin.css"></head>
+<body><header><div><h1>Visitor Dashboard</h1><p>Recorded visits: <b id="count">—</b></p></div><button id="logout" hidden>Log out</button></header>
+<section id="login" class="panel"><h2>Admin login</h2><p>Enter the dashboard password configured in Vercel.</p><input id="password" type="password" placeholder="Admin password"><button id="loginBtn">Sign in</button><p id="error" class="error"></p></section>
+<section id="data" class="panel" hidden><div class="table-wrap"><table><thead><tr><th>Date & time</th><th>Public IP</th><th>Browser / device</th></tr></thead><tbody id="rows"></tbody></table></div><p class="muted">IP-based location is approximate and can be misleading with VPNs, mobile networks and shared connections.</p></section>
+<script>
+const $=id=>document.getElementById(id); let adminPassword='';
+async function load(){
+ const r=await fetch('/api/visitors',{headers:{'x-admin-password':adminPassword}});
+ if(!r.ok){$('error').textContent=r.status===401?'Incorrect password or server configuration.':'Could not load visitors. Check database setup.';return;}
+ const data=await r.json(); $('login').hidden=true;$('data').hidden=false;$('logout').hidden=false;
+ $('count').textContent=data.length;$('rows').innerHTML='';
+ for(const v of data){const tr=document.createElement('tr');for(const val of [v.created_at,v.ip_address,v.user_agent]){const td=document.createElement('td');td.textContent=val||'';tr.appendChild(td)}$('rows').appendChild(tr)}
+}
+$('loginBtn').onclick=()=>{adminPassword=$('password').value;load()};
+$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
+$('logout').onclick=()=>{adminPassword='';$('password').value='';$('data').hidden=true;$('login').hidden=false;$('logout').hidden=true;$('count').textContent='—'};
+</script></body></html>
