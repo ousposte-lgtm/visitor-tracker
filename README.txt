@@ -22,3 +22,10 @@ PRIVACY / SECURITY:
 - The dashboard password is a simple shared-password gate; use a strong secret and consider proper authentication/rate limiting for production.
 - The dashboard displays IP and browser user-agent only. It does not identify a person's real name or exact home address.
 - Vercel's ipAddress helper reads the request IP from Vercel's request headers.
+
+
+FIXED VERSION NOTES:
+- API files must be placed in the /api folder as api/visit.js and api/visitors.js.
+- This version uses standard Vercel Node.js request/response handling.
+- Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and ADMIN_PASSWORD in Vercel Environment Variables.
+- Redeploy after changing environment variables or source files.
