@@ -1,63 +1,41 @@
-// Vercel Node.js Function: records one visit.
-export default async function handler(request, response) {
-  if (request.method !== 'POST') {
-    response.setHeader('Allow', 'POST');
-    return response.status(405).json({ error: 'Method not allowed' });
-  }
+function supabaseBase() {
+  // Keep only the origin so a URL like ".../rest/v1/" can't cause a doubled path
+  return new URL(String(process.env.SUPABASE_URL || '').trim()).origin;
+}
 
-  const headers = request.headers || {};
-
-  // Supports both Node.js IncomingMessage headers (plain object)
-  // and Web Request Headers (Headers.get), avoiding headers.get errors.
-  function readHeader(name) {
-    if (typeof headers.get === 'function') {
-      return headers.get(name);
-    }
-    const value = headers[name.toLowerCase()];
-    return Array.isArray(value) ? value[0] : value;
-  }
-
-  const forwardedFor = readHeader('x-forwarded-for');
-  const ip =
-    (typeof forwardedFor === 'string' ? forwardedFor.split(',')[0].trim() : '') ||
-    readHeader('x-real-ip') ||
-    request.socket?.remoteAddress ||
-    'Unknown';
-
-  const userAgent = String(readHeader('user-agent') || 'Unknown').slice(0, 500);
-
-  const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '');
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!supabaseUrl || !serviceKey) {
-    console.error('Visit API: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing.');
-    return response.status(500).json({ error: 'Database is not configured' });
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ error: 'Method not allowed' });
   }
 
   try {
-    const dbResponse = await fetch(`${supabaseUrl}/rest/v1/visitors`, {
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const ip =
+      (req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+      req.headers['x-real-ip'] ||
+      req.socket?.remoteAddress ||
+      'unknown';
+    const userAgent = String(req.headers['user-agent'] || '').slice(0, 500);
+
+    const response = await fetch(`${supabaseBase()}/rest/v1/visitors`, {
       method: 'POST',
       headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
+        apikey: key,
+        Authorization: `Bearer ${key}`,
         'Content-Type': 'application/json',
         Prefer: 'return=minimal'
       },
-      body: JSON.stringify({
-        ip_address: String(ip).slice(0, 100),
-        user_agent: userAgent
-      })
+      body: JSON.stringify({ ip_address: ip, user_agent: userAgent })
     });
 
-    if (!dbResponse.ok) {
-      const details = await dbResponse.text().catch(() => '');
-      console.error('Visit API: Supabase insert failed:', dbResponse.status, details);
-      return response.status(500).json({ error: 'Could not save visit' });
+    if (!response.ok) {
+      console.error('Visit API: Supabase insert failed', response.status, await response.text());
+      return res.status(500).json({ error: 'Could not save visit.' });
     }
-
-    return response.status(204).end();
+    return res.status(201).json({ ok: true });
   } catch (error) {
     console.error('Visit API error:', error);
-    return response.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Server error.' });
   }
 }
